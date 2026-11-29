@@ -8,7 +8,7 @@
 [![Golden Set](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vishnu0529/enterprise-rag-assistant/main/eval/golden_set_metrics.json)](docs/EVALUATION.md#golden-set-50-items-including-12-deliberate-traps)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-> Production-style Retrieval-Augmented Generation for a professional-services
+> A cited, evaluated retrieval-augmented generation assistant for a professional-services
 > bid team: drafts answers to RFP and proposal questions from a firm's own
 > capability statement, past proposals, team credentials, rate card, and
 > standard terms, every claim cited back to a source, and a rigorous
