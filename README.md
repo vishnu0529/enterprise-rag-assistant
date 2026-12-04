@@ -59,7 +59,7 @@ commercial figure without a human saying so:
 | Config/prompt version | Not traceable to a specific past answer | Every answer carries the exact git commit that produced it (`code_version`) |
 | LLM resilience | No timeout. A hung connection could hang a request indefinitely | Explicit timeout + native SDK backoff (Google `HttpRetryOptions`, Anthropic `timeout`/`max_retries`) |
 | Graph diagram | Hand-drawn Mermaid, could drift from the real code | `docs/graph.png`, rendered directly from the compiled `StateGraph` object |
-| Tests | 50 passing | 87 passing (+37) |
+| Tests | 50 passing | 109 passing (+59) |
 
 Scale across both passes: 22 commits, 58 files touched, +3,290/-250 lines
 since `d2e0092` (`git diff --stat d2e0092 HEAD`).
@@ -153,7 +153,7 @@ figure and the caller opted in) → remember. Full component breakdown and desig
 | Tracing | OpenTelemetry, one span per graph node, console exporter in dev / OTLP to any real backend in prod (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 | Evaluation | RAGAS-methodology metrics, implemented directly, scored against the real two-agent graph (see [docs/EVALUATION.md](docs/EVALUATION.md)) |
 | Demo UI | Streamlit |
-| Testing | pytest, 95 tests, all mocked (no network/model load in CI) |
+| Testing | pytest, 109 tests, all mocked (no network/model load in CI) |
 | Lint/format | ruff |
 | Containers | Docker, docker-compose |
 | CI | GitHub Actions (lint → test → docker build → eval-gate → publish-eval-metrics); `eval-gate` is a required status check on `main` as of 2026-11-08 |
@@ -213,7 +213,7 @@ correct refusal counts as a pass and a fabricated answer counts as a
 failure. See [docs/EVALUATION.md](docs/EVALUATION.md#golden-set-50-items-including-12-deliberate-traps)
 for how to run it.
 
-**Current status:** metric logic is fully unit-tested (87/87 passing,
+**Current status:** metric logic is fully unit-tested (109/109 passing,
 including known-hallucination and judge-failure cases, the retry/cap/memory
 loop, and multi-hop sub-query merging/deduplication) and the whole pipeline
 was verified end-to-end with a mocked LLM. A live run against this project's
@@ -224,7 +224,7 @@ the exact error, and the eval set: **[docs/EVALUATION.md](docs/EVALUATION.md)**.
 ## Running Tests
 
 ```bash
-pytest -q          # 95 tests, ~5s (after first model download), no network required
+pytest -q          # 109 tests, ~5s (after first model download), no network required
 ruff check .        # lint
 ruff format --check .  # formatting
 ```
