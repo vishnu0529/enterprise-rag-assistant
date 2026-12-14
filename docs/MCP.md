@@ -80,8 +80,8 @@ Over stdio, stdout is the protocol channel. Two things could write to it and are
 
 | Metric | Result | Date | Commit |
 |---|---|---|---|
-| `search_approved_sources` hit count, 38 answerable golden questions, top_k 5 | HITS_TBD | DATE_TBD | COMMIT_TBD |
-| `search_approved_sources` p95 latency, 50 golden questions, in-memory client, warm | P95_TBD | DATE_TBD | COMMIT_TBD |
+| `search_approved_sources` hit count, 38 answerable golden questions, top_k 5 | 38/38 | 2026-12-14 | d08605d |
+| `search_approved_sources` p95 latency, 50 golden questions, in-memory client, warm | p95 7.5 ms (p50 6.4 ms) | 2026-12-14 | d08605d |
 
 Both numbers come from the `pytest -q -m model` step in CI (GitHub Actions, ubuntu-latest), printed under "MCP server report" at the end of that step's log.
 

@@ -114,7 +114,7 @@ The assistant's retrieval, citation check and full answer graph are also exposed
 | `check_citations` | Flags every sentence in a draft that has no citation or cites a source that does not exist |
 | `answer_with_citations` | Runs the two-agent graph and returns a cited answer, or a refusal when the corpus does not cover the question |
 
-Tested: tool schemas snapshot-tested; citation checker catches 12/12 uncited trap answers; MCP_TESTS_TBD, CI green (commit COMMIT_TBD).
+Tested: tool schemas snapshot-tested; citation checker catches 12/12 uncited trap answers; 71 MCP tests (54 need no model or network; 17 load the local embedding model, 12 of them live LLM tests that skip without a key), CI green (commit d08605d).
 See [docs/MCP.md](docs/MCP.md).
 
 ## Architecture
