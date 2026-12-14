@@ -30,6 +30,9 @@ fastembed>=0.4.0
 numpy  # evaluation.py's cosine-similarity math; no longer capped <2, that
        # pin existed only for torch/sentence-transformers ABI compatibility
 
+# MCP server (app/mcp_server, docs/MCP.md): official Python MCP SDK, stdio.
+mcp==2.3.0
+
 # Document parsing
 pdfplumber==0.11.10
 

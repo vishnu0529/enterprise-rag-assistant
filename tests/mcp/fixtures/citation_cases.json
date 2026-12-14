@@ -1,0 +1,75 @@
+{
+  "_meta": "Hand-written drafts for check_citations. The first five are clean (every factual sentence cites a source that exists). The last five each plant one problem: an uncited sentence, or a [Source N] outside 1..source_count.",
+  "cases": [
+    {
+      "id": "clean_two_sentences",
+      "answer": "Aldermere Advisory was founded in 2014 [Source 1]. It works mainly with professional services and financial services clients [Source 2].",
+      "source_count": 2,
+      "expect_ok": true
+    },
+    {
+      "id": "clean_bullets_with_lead_in",
+      "answer": "The key commercial terms are:\n- Invoices are payable within 30 days [Source 1].\n- Liability is capped at the total fees paid [Sources 1, 2].",
+      "source_count": 2,
+      "expect_ok": true
+    },
+    {
+      "id": "clean_single_claim",
+      "answer": "The senior consultant day rate is listed on the rate card [Source 3].",
+      "source_count": 3,
+      "expect_ok": true
+    },
+    {
+      "id": "clean_multi_source_marker",
+      "answer": "The engagement ran for 16 weeks [Source 1]. It reduced reporting time across both teams [Source 5, Source 6].",
+      "source_count": 6,
+      "expect_ok": true
+    },
+    {
+      "id": "clean_marker_after_full_stop",
+      "answer": "Travel expenses are charged at cost. [Source 2]",
+      "source_count": 2,
+      "expect_ok": true
+    },
+    {
+      "id": "planted_uncited_middle_sentence",
+      "answer": "Aldermere Advisory was founded in 2014 [Source 1]. It has delivered over 40 manufacturing engagements. Its head office is in London [Source 2].",
+      "source_count": 2,
+      "expect_ok": false,
+      "expect_uncited": ["It has delivered over 40 manufacturing engagements."],
+      "expect_unknown": []
+    },
+    {
+      "id": "planted_out_of_range_single",
+      "answer": "The senior consultant day rate is listed on the rate card [Source 4].",
+      "source_count": 3,
+      "expect_ok": false,
+      "expect_uncited": ["The senior consultant day rate is listed on the rate card [Source 4]."],
+      "expect_unknown": [4]
+    },
+    {
+      "id": "planted_out_of_range_in_multi_marker",
+      "answer": "Invoices are payable within 30 days [Source 1]. Liability is capped at the total fees paid [Sources 1, 7].",
+      "source_count": 2,
+      "expect_ok": false,
+      "expect_uncited": [],
+      "expect_unknown": [7]
+    },
+    {
+      "id": "planted_uncited_bullet",
+      "answer": "The key commercial terms are:\n- Invoices are payable within 30 days [Source 1].\n- A 15% early-payment discount applies to all clients.",
+      "source_count": 1,
+      "expect_ok": false,
+      "expect_uncited": ["A 15% early-payment discount applies to all clients."],
+      "expect_unknown": []
+    },
+    {
+      "id": "planted_no_citations_at_all",
+      "answer": "Aldermere was founded in 2014. It has offices in London and Manchester.",
+      "source_count": 3,
+      "expect_ok": false,
+      "expect_uncited": ["Aldermere was founded in 2014.", "It has offices in London and Manchester."],
+      "expect_unknown": []
+    }
+  ]
+}

@@ -106,6 +106,17 @@ if it isn't measured, it doesn't go in the README.
 - **Local-first dev, production-shaped deploy**: runs with zero external services locally (embedded Qdrant, SQLite); `docker-compose` wires a real Qdrant + Postgres for a production-shaped stack, same code either way
 - **Actually-working Docker + CI**: a real `Dockerfile`, `docker-compose.yml`, and GitHub Actions workflow (lint → test → docker build), not placeholders
 
+### MCP server
+The assistant's retrieval, citation check and full answer graph are also exposed as an MCP server (official Python MCP SDK, stdio).
+| Tool | What it does |
+|---|---|
+| `search_approved_sources` | Hybrid search over the approved corpus; returns numbered passages with their source files |
+| `check_citations` | Flags every sentence in a draft that has no citation or cites a source that does not exist |
+| `answer_with_citations` | Runs the two-agent graph and returns a cited answer, or a refusal when the corpus does not cover the question |
+
+Tested: tool schemas snapshot-tested; citation checker catches 12/12 uncited trap answers; 71 MCP tests (54 need no model or network; 17 load the local embedding model, 12 of them live LLM tests that skip without a key), CI green (commit d08605d).
+See [docs/MCP.md](docs/MCP.md).
+
 ## Architecture
 
 ```mermaid
