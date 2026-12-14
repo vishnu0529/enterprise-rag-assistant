@@ -35,6 +35,10 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+      - name: MCP tests that load the embedding model
+        # Deselected from plain `pytest -q` by pytest.ini; these download and
+        # run the local fastembed model (no API key). Live LLM tests skip.
+        run: pytest -q -m model -rs
 
   docker-build:
     runs-on: ubuntu-latest

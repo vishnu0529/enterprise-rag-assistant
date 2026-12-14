@@ -1,0 +1,311 @@
+{
+  "answer_with_citations": {
+    "description": "Runs the existing two-agent LangGraph graph (strategist plans retrieval, drafter answers with [Source N] citations, critique and retry) and returns the cited answer, or a refusal when the corpus does not cover the question. The refusal is the model's decision; there is no retrieval score threshold. Needs GOOGLE_API_KEY.",
+    "input_schema": {
+      "properties": {
+        "question": {
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "answer_with_citationsArguments",
+      "type": "object"
+    },
+    "output_schema": {
+      "$defs": {
+        "Passage": {
+          "properties": {
+            "chunk_index": {
+              "title": "Chunk Index",
+              "type": "integer"
+            },
+            "document_id": {
+              "title": "Document Id",
+              "type": "string"
+            },
+            "filename": {
+              "title": "Filename",
+              "type": "string"
+            },
+            "page": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Page"
+            },
+            "score": {
+              "description": "Reciprocal rank fusion (RRF) score from combining the dense and BM25 rankings. A rank score, not a similarity: only the order means anything.",
+              "title": "Score",
+              "type": "number"
+            },
+            "source_number": {
+              "description": "1-based position in this result, the N in [Source N].",
+              "title": "Source Number",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_number",
+            "document_id",
+            "filename",
+            "chunk_index",
+            "text",
+            "score"
+          ],
+          "title": "Passage",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        },
+        "code_version": {
+          "title": "Code Version",
+          "type": "string"
+        },
+        "cost_usd": {
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "escalated": {
+          "title": "Escalated",
+          "type": "boolean"
+        },
+        "latency_ms": {
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "refused": {
+          "title": "Refused",
+          "type": "boolean"
+        },
+        "sources": {
+          "description": "The passages the drafter saw, numbered as in the answer's [Source N] markers.",
+          "items": {
+            "$ref": "#/$defs/Passage"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "answer",
+        "refused",
+        "sources",
+        "escalated",
+        "code_version",
+        "cost_usd",
+        "latency_ms"
+      ],
+      "title": "AnswerResult",
+      "type": "object"
+    }
+  },
+  "check_citations": {
+    "description": "Deterministic check of a drafted answer, no LLM. If the answer is a refusal, returns ok with refused true. Otherwise flags every factual sentence that has no [Source N] citation, and every cited N outside 1..source_count.",
+    "input_schema": {
+      "properties": {
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        },
+        "source_count": {
+          "description": "How many sources the answer could cite (N in 1..this).",
+          "minimum": 0,
+          "title": "Source Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "answer",
+        "source_count"
+      ],
+      "title": "check_citationsArguments",
+      "type": "object"
+    },
+    "output_schema": {
+      "$defs": {
+        "UncitedSentence": {
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "sentence": {
+              "title": "Sentence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "sentence",
+            "reason"
+          ],
+          "title": "UncitedSentence",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "cited": {
+          "description": "Claims with at least one [Source N] inside 1..source_count.",
+          "title": "Cited",
+          "type": "integer"
+        },
+        "claims_total": {
+          "description": "Factual sentences found in the answer.",
+          "title": "Claims Total",
+          "type": "integer"
+        },
+        "ok": {
+          "description": "True if refused, or if every claim is cited and no N is unknown.",
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "refused": {
+          "description": "True if the answer is a refusal (rag_chain.is_refusal).",
+          "title": "Refused",
+          "type": "boolean"
+        },
+        "uncited": {
+          "description": "Claims with no citation, or citing only sources that do not exist.",
+          "items": {
+            "$ref": "#/$defs/UncitedSentence"
+          },
+          "title": "Uncited",
+          "type": "array"
+        },
+        "unknown_source_numbers": {
+          "description": "Every cited N outside 1..source_count, sorted, no duplicates.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Unknown Source Numbers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "refused",
+        "claims_total",
+        "cited",
+        "uncited",
+        "unknown_source_numbers",
+        "ok"
+      ],
+      "title": "CitationCheck",
+      "type": "object"
+    }
+  },
+  "search_approved_sources": {
+    "description": "Hybrid search (dense embeddings + BM25, fused with reciprocal rank fusion) over the approved proposal corpus. Returns numbered passages with their source files. source_number is the rank within this call only, for citing as [Source N]. score is an RRF rank score, not a similarity: compare order, not values. No API key needed.",
+    "input_schema": {
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "top_k": {
+          "default": 5,
+          "description": "Passages to return, 1 to 10.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Top K",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "search_approved_sourcesArguments",
+      "type": "object"
+    },
+    "output_schema": {
+      "$defs": {
+        "Passage": {
+          "properties": {
+            "chunk_index": {
+              "title": "Chunk Index",
+              "type": "integer"
+            },
+            "document_id": {
+              "title": "Document Id",
+              "type": "string"
+            },
+            "filename": {
+              "title": "Filename",
+              "type": "string"
+            },
+            "page": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Page"
+            },
+            "score": {
+              "description": "Reciprocal rank fusion (RRF) score from combining the dense and BM25 rankings. A rank score, not a similarity: only the order means anything.",
+              "title": "Score",
+              "type": "number"
+            },
+            "source_number": {
+              "description": "1-based position in this result, the N in [Source N].",
+              "title": "Source Number",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_number",
+            "document_id",
+            "filename",
+            "chunk_index",
+            "text",
+            "score"
+          ],
+          "title": "Passage",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "passages": {
+          "items": {
+            "$ref": "#/$defs/Passage"
+          },
+          "title": "Passages",
+          "type": "array"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query",
+        "passages"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    }
+  }
+}
