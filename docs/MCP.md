@@ -34,7 +34,7 @@ claude            # once: approve the new project server when asked, then exit
 claude mcp list   # expect: proposal-rag ... Connected
 ```
 
-`--scope project` writes `.mcp.json` in the repo root with the absolute path to your venv, so it only works on your machine. `answer_with_citations` reads `GOOGLE_API_KEY` from `.env` or the environment, like the rest of the app.
+`--scope project` writes `.mcp.json` in the repo root with the absolute path to your venv, so it only works on your machine. `answer_with_citations` needs the API key for the configured LLM provider (`LLM_PROVIDER=google`: `GOOGLE_API_KEY`, `LLM_PROVIDER=anthropic`: `ANTHROPIC_API_KEY`), read from `.env` or the environment like the rest of the app.
 
 Tests:
 
@@ -65,7 +65,7 @@ pytest -q -m model     # MCP tests that load the local fastembed model; live LLM
 
 - Calls `answer_question_agentic(question, require_approval=False)`, so it never pauses for approval.
 - Returns `{answer, refused, sources, escalated, code_version, cost_usd, latency_ms}`, mapped from the existing result dict: `sources` from `citations` (the chunks the drafter saw, in `[Source N]` order, text cut to 300 characters by the graph), `refused` from `is_refusal(answer)`, `code_version` from `app.core.version.CODE_VERSION`. Nothing is recomputed.
-- Needs `GOOGLE_API_KEY`. Without it, returns a tool error saying so. The check happens before the graph runs, because the graph does not raise without a key: its drafter catches the LLM error and returns an apology as the answer.
+- Needs the API key for the configured LLM provider (`LLM_PROVIDER=google`: `GOOGLE_API_KEY`, `LLM_PROVIDER=anthropic`: `ANTHROPIC_API_KEY`). Without it, returns a tool error naming the missing key. The check happens before the graph runs, because the graph does not raise without a key: its drafter catches the LLM error and returns an apology as the answer.
 
 ## Keeping stdout clean
 

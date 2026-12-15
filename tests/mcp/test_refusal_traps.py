@@ -4,11 +4,9 @@ Offline (no key, no model): check_citations must flag a fabricated,
 uncited answer to every trap, and must accept the real refusal wording
 from rag_chain.SYSTEM_PROMPT as a refusal. 12/12 both ways.
 
-Live (GOOGLE_API_KEY required, otherwise skipped): every trap sent through
+Live (needs the API key for the configured LLM provider, otherwise skipped): every trap sent through
 answer_with_citations must come back refused. 12/12.
 """
-
-import os
 
 import pytest
 
@@ -63,15 +61,28 @@ async def test_refusal_to_trap_is_accepted(client, trap):
     assert out["ok"] is True
 
 
+def _llm_key_name() -> str:
+    """The key LLM_PROVIDER needs (google: GOOGLE_API_KEY, anthropic:
+    ANTHROPIC_API_KEY), from the same table answer_with_citations checks."""
+    from app.core.config import settings
+    from app.mcp_server.adapters import _PROVIDER_KEYS
+
+    return _PROVIDER_KEYS.get(settings.LLM_PROVIDER.lower(), "")
+
+
 def _has_llm_key() -> bool:
     from app.core.config import settings
 
-    return bool(settings.GOOGLE_API_KEY or os.environ.get("GOOGLE_API_KEY"))
+    key_name = _llm_key_name()
+    return bool(key_name and getattr(settings, key_name))
 
 
 @pytest.mark.live
 @pytest.mark.model
-@pytest.mark.skipif(not _has_llm_key(), reason="live: GOOGLE_API_KEY not set")
+@pytest.mark.skipif(
+    not _has_llm_key(),
+    reason=f"live: {_llm_key_name() or 'API key for LLM_PROVIDER'} not set",
+)
 @pytest.mark.parametrize("trap", TRAPS, ids=TRAP_IDS)
 async def test_trap_is_refused_through_answer_tool(corpus, client, trap):
     result = await client.call_tool("answer_with_citations", {"question": trap["question"]})

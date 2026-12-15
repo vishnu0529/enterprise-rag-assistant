@@ -36,7 +36,8 @@ _ANSWER_WITH_CITATIONS = (
     "Runs the existing two-agent LangGraph graph (strategist plans retrieval, drafter "
     "answers with [Source N] citations, critique and retry) and returns the cited answer, "
     "or a refusal when the corpus does not cover the question. The refusal is the model's "
-    "decision; there is no retrieval score threshold. Needs GOOGLE_API_KEY."
+    "decision; there is no retrieval score threshold. Needs the API key for the configured "
+    "LLM provider (LLM_PROVIDER google: GOOGLE_API_KEY, anthropic: ANTHROPIC_API_KEY)."
 )
 
 
