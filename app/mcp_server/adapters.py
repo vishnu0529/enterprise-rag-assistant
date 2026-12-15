@@ -20,8 +20,32 @@ from app.services.rag_chain import is_refusal
 from app.services.rag_graph import _CITATION_MARKER
 
 
-class MissingApiKeyError(RuntimeError):
+class AnswerToolError(RuntimeError):
+    """answer_with_citations could not produce a real answer; the message
+    says why and is shown to the caller as a tool error."""
+
+
+class MissingApiKeyError(AnswerToolError):
     pass
+
+
+class LlmCallFailedError(AnswerToolError):
+    pass
+
+
+# Key each LLM_PROVIDER needs, matching what llm_client reads per provider.
+_PROVIDER_KEYS = {"google": "GOOGLE_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
+
+# The exact answer draft_node in app/services/rag_graph.py returns when its
+# LLM call raises: f"Sorry, couldn't generate an answer right now
+# ({type(e).__name__}). Try again soon." The graph's own llm_error flag is
+# not part of answer_question_agentic's result dict, so the text is the
+# only signal available here. tests/mcp/test_answer_tool.py produces the
+# answer by running the real draft_node, so a change to that text fails a
+# test rather than slipping through.
+_LLM_FAILURE_ANSWER = re.compile(
+    r"^Sorry, couldn't generate an answer right now \((\w+)\)\. Try again soon\.$"
+)
 
 
 def _passages(chunks: list[dict]) -> list[Passage]:
@@ -123,17 +147,31 @@ def answer(question: str) -> AnswerResult:
     mapped, not recomputed: sources come from "citations" (the chunks the
     drafter saw, in [Source N] order), refused from is_refusal, and
     code_version from the same CODE_VERSION the chat API reports."""
-    if not settings.GOOGLE_API_KEY:
+    provider = settings.LLM_PROVIDER.lower()
+    key_name = _PROVIDER_KEYS.get(provider)
+    if key_name is None:
+        raise MissingApiKeyError(
+            f"answer_with_citations does not know which key LLM_PROVIDER={provider!r} needs; "
+            f"expected one of {', '.join(sorted(_PROVIDER_KEYS))}."
+        )
+    if not getattr(settings, key_name):
         # Checked up front because the graph itself does not raise without a
         # key: draft_node catches the LLM error and returns an apology as the
         # answer, which would look like a normal (unrefused) answer here.
         raise MissingApiKeyError(
-            "answer_with_citations needs GOOGLE_API_KEY, which is not set. "
-            "search_approved_sources and check_citations work without it."
+            f"answer_with_citations needs {key_name} (LLM_PROVIDER={provider}), which is "
+            "not set. search_approved_sources and check_citations work without it."
         )
     from app.services.rag_graph import answer_question_agentic
 
     result = answer_question_agentic(question, require_approval=False)
+    failure = _LLM_FAILURE_ANSWER.match(result["answer"] or "")
+    if failure:
+        raise LlmCallFailedError(
+            f"The LLM call failed ({failure.group(1)}, LLM_PROVIDER={provider}), so there is "
+            "no answer. Common causes: the key is out of credit, invalid, or rate limited. "
+            "The full traceback is in the server log (stderr)."
+        )
     return AnswerResult(
         answer=result["answer"],
         refused=is_refusal(result["answer"]),

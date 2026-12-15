@@ -61,3 +61,66 @@ async def test_refusal_from_graph_is_reported_as_refused(client, monkeypatch):
     with patch("app.services.rag_graph.answer_question_agentic", return_value=fake):
         result = await client.call_tool("answer_with_citations", {"question": "Manufacturing?"})
     assert result.structured_content["refused"] is True
+
+
+async def test_anthropic_provider_is_checked_against_anthropic_key(client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(settings, "GOOGLE_API_KEY", "")
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "test-key")
+    fake = _fake_result("The senior consultant day rate is 1,150 [Source 1].")
+    with patch("app.services.rag_graph.answer_question_agentic", return_value=fake):
+        result = await client.call_tool("answer_with_citations", {"question": "Day rate?"})
+    assert not result.is_error, result.content
+    assert result.structured_content["answer"] == fake["answer"]
+
+
+async def test_anthropic_provider_without_anthropic_key_is_a_clear_tool_error(client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(settings, "GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
+    fake = _fake_result("unused")
+    with patch("app.services.rag_graph.answer_question_agentic", return_value=fake) as graph:
+        result = await client.call_tool("answer_with_citations", {"question": "Day rate?"})
+    assert result.is_error
+    assert "ANTHROPIC_API_KEY" in result.content[0].text
+    graph.assert_not_called()
+
+
+class PaymentRequired(Exception):
+    """Stands in for a provider's 402 out-of-credit error."""
+
+
+def _real_llm_failure_answer() -> str:
+    """The exact answer draft_node returns when its LLM call raises, produced
+    by running the real draft_node rather than copying its text here."""
+    from app.services import rag_graph
+
+    state = {
+        "original_question": "Day rate?",
+        "chunks": [
+            {
+                "document_id": "golden-doc-4",
+                "filename": "rate_card.md",
+                "page": None,
+                "chunk_index": 0,
+                "score": 0.0325,
+                "text": "Senior consultant: 1,150 per day.",
+            }
+        ],
+    }
+    with patch.object(rag_graph, "call_llm", side_effect=PaymentRequired("out of credit")):
+        out = rag_graph.draft_node(state)
+    assert out["llm_error"] is True
+    return out["answer"]
+
+
+async def test_llm_failure_fallback_is_a_tool_error_not_an_answer(client, monkeypatch):
+    monkeypatch.setattr(settings, "GOOGLE_API_KEY", "test-key")
+    fallback = _real_llm_failure_answer()
+    fake = {**_fake_result(fallback), "citations": []}
+    with patch("app.services.rag_graph.answer_question_agentic", return_value=fake):
+        result = await client.call_tool("answer_with_citations", {"question": "Day rate?"})
+    assert result.is_error
+    message = result.content[0].text
+    assert "LLM call failed" in message
+    assert "PaymentRequired" in message

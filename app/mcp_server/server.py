@@ -71,5 +71,5 @@ def check_citations(
 def answer_with_citations(question: str) -> AnswerResult:
     try:
         return adapters.answer(question)
-    except adapters.MissingApiKeyError as e:
+    except adapters.AnswerToolError as e:
         raise ToolError(str(e)) from e
