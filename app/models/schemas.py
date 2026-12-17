@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import BaseModel
 from sqlmodel import Field, SQLModel
@@ -10,7 +10,7 @@ class Document(SQLModel, table=True):
     id: str = Field(primary_key=True)
     filename: str
     num_chunks: int
-    uploaded_at: datetime = Field(default_factory=datetime.utcnow)
+    uploaded_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     # Resolved identity (require_api_key) of whoever ingested this document.
     # None when no key gate is configured (local dev, single-tenant). See
     # app/services/vector_store.py's owner_id filtering for how this is
@@ -21,7 +21,7 @@ class Document(SQLModel, table=True):
 class ChatSession(SQLModel, table=True):
     id: str = Field(primary_key=True)
     user_id: str | None = Field(default=None, index=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ChatMessage(SQLModel, table=True):
@@ -29,7 +29,7 @@ class ChatMessage(SQLModel, table=True):
     session_id: str = Field(foreign_key="chatsession.id", index=True)
     role: str  # "user" | "assistant"
     content: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 # --- API request/response models (Pydantic) ---
