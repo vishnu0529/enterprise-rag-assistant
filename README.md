@@ -16,7 +16,7 @@
 > retrieval + generation; this one also measures whether the answers are
 > actually good, and refuses to answer what the corpus doesn't support.
 
-**Live demo:** [Streamlit dashboard](https://enterprise-rag-assistant-iyq9apbv2jeyby3xxqx3ce.streamlit.app/) · backend on Render (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for how both are wired together, including a per-user API-key gate. The demo only holds the synthetic `sample_docs/proposal_corpus/` documents, never a real client's).
+**Demo (staging):** [Streamlit dashboard](https://enterprise-rag-assistant-iyq9apbv2jeyby3xxqx3ce.streamlit.app/) · backend on Render (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for how both are wired together, including a per-user API-key gate. The demo only holds the synthetic `sample_docs/proposal_corpus/` documents, never a real client's).
 
 Full docs: [PRD](docs/PRD.md) · [Technical Design](docs/TDD.md) · [Architecture](docs/ARCHITECTURE.md) · [Evaluation](docs/EVALUATION.md) · [Deployment](docs/DEPLOYMENT.md) · [Failure Modes](docs/FAILURE_MODES.md) · [Agent Production Readiness Scorecard](https://claude.ai/code/artifact/5c6af602-27b4-4bc1-af7b-c2cb501da89c) (this repo scored against all 15 items)
 
@@ -59,7 +59,7 @@ commercial figure without a human saying so:
 | Config/prompt version | Not traceable to a specific past answer | Every answer carries the exact git commit that produced it (`code_version`) |
 | LLM resilience | No timeout. A hung connection could hang a request indefinitely | Explicit timeout + native SDK backoff (Google `HttpRetryOptions`, Anthropic `timeout`/`max_retries`) |
 | Graph diagram | Hand-drawn Mermaid, could drift from the real code | `docs/graph.png`, rendered directly from the compiled `StateGraph` object |
-| Tests | 50 passing | 109 passing (+59) |
+| Tests | 50 passing | 166 passing (+116) |
 
 Scale across both passes: 22 commits, 58 files touched, +3,290/-250 lines
 since `d2e0092` (`git diff --stat d2e0092 HEAD`).
@@ -94,10 +94,10 @@ if it isn't measured, it doesn't go in the README.
 - **Cited chat**: every answer references the specific document, page, and chunk it came from, with a relevance score
 - **Two-agent corrective RAG**: a Retrieval Strategist agent decides *how* to search (including real multi-hop decomposition into several sub-queries for comparison-style questions), a separate Drafting Agent writes the answer from whatever evidence it's given, and they never see each other's prompts, only shared graph state. A critique node scores faithfulness *and* checks that the answer actually cites a source, and if either check fails, sends the Strategist back to re-plan (capped), instead of just returning a possibly-hallucinated or uncited answer
 - **Escalation instead of silent degradation**: if retries run out and the answer is still ungrounded or uncited, it's flagged with a visible "needs bid-director review" banner and `escalated: true` in the API response, so a low-confidence answer never looks the same as a good one. A genuine refusal ("the corpus doesn't cover this") is correctly exempted from the citation check
-- **Durable checkpointing**: the graph's own state (not just chat history) is checkpointed to Postgres in production, so a killed and restarted process resumes an in-flight run instead of losing it, verified with a real two-process, real-`SIGKILL` demo (`scripts/demo_kill_and_resume.py`), not just claimed. Falls back to in-memory for local SQLite dev
+- **Durable checkpointing**: the graph's own state (not just chat history) is checkpointed to Postgres in the deployed stack, so a killed and restarted process resumes an in-flight run instead of losing it, verified with a real two-process, real-`SIGKILL` demo (`scripts/demo_kill_and_resume.py`), not just claimed. Falls back to in-memory for local SQLite dev
 - **Human-in-the-loop approval on commercially-sensitive answers**: opt in with `require_approval: true` and an answer quoting a specific £ figure genuinely pauses the graph via LangGraph's `interrupt()`. Not a warning banner, an actual halt. It stays paused until `POST /chat/{session_id}/approve` releases or rejects it. Off by default, so every existing caller (eval, golden set) is unaffected
 - **LLM calls have an explicit timeout and retry with backoff**: neither provider client had a timeout configured before, so a hung connection could hang a `/chat` request indefinitely. Both `LLM_TIMEOUT_SECONDS` and `LLM_MAX_RETRIES` are wired through each SDK's own native retry transport (exponential backoff with jitter), not a hand-rolled loop, and verified via `tests/test_llm_client.py` that the config actually reaches the client, not just that it's declared in settings
-- **Every graph node is traced with OpenTelemetry**: a real span per node (`recall_memory`, `strategize`, `retrieve`, `draft`, `critique`, `escalate`, `approval_gate`, `remember`) nested under one parent span per request, with cost/latency/retry attributes attached, not just the final answer. Console output with zero setup in dev; set `OTEL_EXPORTER_OTLP_ENDPOINT` to export to any real backend (Jaeger, Grafana Tempo, Honeycomb, ...) in production. Verified with `tests/test_tracing.py` using OpenTelemetry's own in-memory exporter: real spans, a real trace hierarchy, not asserted by inspection
+- **Every graph node is traced with OpenTelemetry**: a real span per node (`recall_memory`, `strategize`, `retrieve`, `draft`, `critique`, `escalate`, `approval_gate`, `remember`) nested under one parent span per request, with cost/latency/retry attributes attached, not just the final answer. Console output with zero setup in dev; set `OTEL_EXPORTER_OTLP_ENDPOINT` to export to any real backend (Jaeger, Grafana Tempo, Honeycomb, ...) when deployed. Verified with `tests/test_tracing.py` using OpenTelemetry's own in-memory exporter: real spans, a real trace hierarchy, not asserted by inspection
 - **Every answer carries the exact commit that produced it**: `code_version` on every `/chat` response and `/health`, resolved from git (or `GIT_COMMIT_SHA` at deploy time). Since prompts and config live as code here, the commit *is* the prompt/config version, answering "which version produced this past answer" exactly
 - **Cross-session memory**: optional `user_id` lets the agent semantically recall relevant exchanges from a *different*, earlier session, not just the current conversation's history. Deliberately a separate mechanism from graph checkpointing: one is short-term/thread-scoped, the other long-term/cross-session (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md))
 - **Conversation memory**: session-aware, persisted in Postgres (prod) or SQLite (dev)
@@ -114,7 +114,7 @@ The assistant's retrieval, citation check and full answer graph are also exposed
 | `check_citations` | Flags every sentence in a draft that has no citation or cites a source that does not exist |
 | `answer_with_citations` | Runs the two-agent graph and returns a cited answer, or a refusal when the corpus does not cover the question |
 
-Tested: tool schemas snapshot-tested; citation checker catches 12/12 uncited trap answers; 71 MCP tests (54 need no model or network; 17 load the local embedding model, 12 of them live LLM tests that skip without a key), CI green (commit d08605d).
+Tested: tool schemas snapshot-tested; citation checker catches 12/12 uncited trap answers; 71 MCP tests (54 need no model or network; 17 load the local embedding model, 12 of them live LLM tests that skip without a key), merged in commit 8a2851e.
 See [docs/MCP.md](docs/MCP.md).
 
 ## Architecture
@@ -164,7 +164,7 @@ figure and the caller opted in) → remember. Full component breakdown and desig
 | Tracing | OpenTelemetry, one span per graph node, console exporter in dev / OTLP to any real backend in prod (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 | Evaluation | RAGAS-methodology metrics, implemented directly, scored against the real two-agent graph (see [docs/EVALUATION.md](docs/EVALUATION.md)) |
 | Demo UI | Streamlit |
-| Testing | pytest, 109 tests, all mocked (no network/model load in CI) |
+| Testing | pytest, 166 offline tests, all mocked (no network/model load in CI) |
 | Lint/format | ruff |
 | Containers | Docker, docker-compose |
 | CI | GitHub Actions (lint → test → docker build → eval-gate → publish-eval-metrics); `eval-gate` is a required status check on `main` as of 2026-11-08 |
@@ -224,7 +224,7 @@ correct refusal counts as a pass and a fabricated answer counts as a
 failure. See [docs/EVALUATION.md](docs/EVALUATION.md#golden-set-50-items-including-12-deliberate-traps)
 for how to run it.
 
-**Current status:** metric logic is fully unit-tested (109/109 passing,
+**Current status:** metric logic is fully unit-tested (166/166 passing,
 including known-hallucination and judge-failure cases, the retry/cap/memory
 loop, and multi-hop sub-query merging/deduplication) and the whole pipeline
 was verified end-to-end with a mocked LLM. A live run against this project's
@@ -235,7 +235,7 @@ the exact error, and the eval set: **[docs/EVALUATION.md](docs/EVALUATION.md)**.
 ## Running Tests
 
 ```bash
-pytest -q          # 109 tests, ~5s (after first model download), no network required
+pytest -q          # 166 tests, ~15s (after first model download), no network required
 ruff check .        # lint
 ruff format --check .  # formatting
 ```
@@ -286,7 +286,6 @@ rather than partially built everywhere:
 - **Streaming chat responses**
 - **Reranking** (hybrid dense+BM25 search is already implemented, see [docs/EVALUATION.md](docs/EVALUATION.md#hybrid-retrieval-dense--keyword))
 - **Parent-document retrieval**
-- **MCP tool support**
 - **A portfolio domain** for the live demo (currently on Render/Streamlit Cloud's default subdomains)
 
 ## License
