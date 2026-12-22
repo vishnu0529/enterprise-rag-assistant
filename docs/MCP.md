@@ -85,9 +85,32 @@ Over stdio, stdout is the protocol channel. Two things could write to it and are
 
 Both numbers come from the `pytest -q -m model` step in CI (GitHub Actions, ubuntu-latest), printed under "MCP server report" at the end of that step's log.
 
-## Recorded session
+## Recorded session (15 Dec 2026)
 
-_Space for a recorded Claude Code session using the server._
+Run on main at 9445e22.
+
+`search_approved_sources` with query "What is the day rate?", top_k 3. Top 3 passages, by filename:
+
+1. `rate_card.md`
+2. `rate_card.md`
+3. `rate_card.md`
+
+`check_citations` with source_count 4 on the draft "A Senior Consultant costs £1,050 per day [Source 1]. Rates are fixed for five years.":
+
+```json
+{
+  "refused": false,
+  "claims_total": 2,
+  "cited": 1,
+  "uncited": [
+    {"sentence": "Rates are fixed for five years.", "reason": "no [Source N] citation"}
+  ],
+  "unknown_source_numbers": [],
+  "ok": false
+}
+```
+
+The second sentence has no citation, so the draft fails until it is cited or cut.
 
 ## Design decisions
 
